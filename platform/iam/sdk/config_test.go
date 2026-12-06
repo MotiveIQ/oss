@@ -5,8 +5,14 @@ package motiveiq
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
+	"google.golang.org/grpc/credentials"
+	"net"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // clearEnv blanks the whole SDK environment contract so ambient variables
@@ -149,5 +155,40 @@ func TestWorkloadProofAlgorithm(t *testing.T) {
 	t.Setenv(EnvRequestProofAlgorithm, "unsupported")
 	if _, err = LoadDefaultConfig(context.Background()); err == nil {
 		t.Fatal("accepted unknown proof algorithm")
+	}
+}
+
+func TestHybridTLSClientHello(t *testing.T) {
+	cfg, err := LoadDefaultConfig(t.Context(), WithHybridTLS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	for name, creds := range map[string]credentials.TransportCredentials{"sts": cfg.transportCreds, "service": cfg.clientTransportCreds} {
+		t.Run(name, func(t *testing.T) {
+			client, server := net.Pipe()
+			defer client.Close()
+			defer server.Close()
+			deadline := time.Now().Add(3 * time.Second)
+			client.SetDeadline(deadline)
+			server.SetDeadline(deadline)
+			hello := make(chan *tls.ClientHelloInfo, 1)
+			go tls.Server(server, &tls.Config{GetConfigForClient: func(info *tls.ClientHelloInfo) (*tls.Config, error) {
+				hello <- info
+				return nil, errors.New("captured client hello")
+			}}).Handshake()
+			_, _, err := creds.ClientHandshake(t.Context(), "ci.example:443", client)
+			if err == nil {
+				t.Fatal("expected the server to abort the handshake")
+			}
+			select {
+			case info := <-hello:
+				if info.ServerName != "ci.example" || !slices.Equal(info.SupportedCurves, []tls.CurveID{tls.X25519MLKEM768}) || !slices.Equal(info.SupportedVersions, []uint16{tls.VersionTLS13}) {
+					t.Fatalf("unexpected client hello for %s: name=%s groups=%v versions=%v", name, info.ServerName, info.SupportedCurves, info.SupportedVersions)
+				}
+			default:
+				t.Fatal("the client did not send a TLS ClientHello")
+			}
+		})
 	}
 }

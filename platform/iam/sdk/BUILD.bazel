@@ -63,6 +63,7 @@ go_test(
         "//platform/secretsmanager/api/v1:api",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials",
         "@org_golang_google_grpc//credentials/insecure",
         "@org_golang_google_grpc//encoding",
         "@org_golang_google_grpc//interop/grpc_testing",

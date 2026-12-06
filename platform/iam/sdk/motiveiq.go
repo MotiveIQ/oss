@@ -164,6 +164,15 @@ func WithDialOptions(opts ...grpc.DialOption) Option {
 	return func(c *Config) { c.dialOpts = append(c.dialOpts, opts...) }
 }
 
+// WithHybridTLS requires TLS 1.3 and X25519MLKEM768 on both STS and
+// service connections. gRPC verifies each endpoint's authority as its TLS name.
+func WithHybridTLS() Option {
+	return func(c *Config) {
+		c.transportCreds = credentials.NewTLS(sdktransport.HybridTLS(""))
+		c.clientTransportCreds = c.transportCreds
+	}
+}
+
 // WithClientTransportCredentials sets transport credentials for product
 // service clients. Their default is TLS 1.2 or newer, independently of the
 // mesh-internal STS transport configured by WithTransportCredentials.
