@@ -116,7 +116,7 @@ func (t *authenticatedRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	if err != nil {
 		return nil, fmt.Errorf("motiveiq: HTTP client authentication: canonicalize request: %w", err)
 	}
-	canonical.Binding.Version = t.proofOptions.VersionNumber()
+	canonical.Binding.Version = t.proofOptions.SigningVersion(generation.signer)
 	canonical.Binding.Metadata, err = sdktransport.SignedHTTPMetadata(request.Header, t.proofOptions.SignedMetadata)
 	if err != nil {
 		return nil, err

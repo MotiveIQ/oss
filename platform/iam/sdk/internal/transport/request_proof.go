@@ -10,6 +10,7 @@ import (
 type ProofVersion int
 
 const ProofV3 ProofVersion = proof.Version3
+const ProofV4 ProofVersion = proof.Version4
 
 // RequestProofOptions controls signing for one destination. Zero Version means v3.
 // SignedMetadata lists required singleton ASCII gRPC metadata fields or HTTP
@@ -31,6 +32,14 @@ func (options RequestProofOptions) VersionNumber() int {
 		return proof.ProtocolVersion
 	}
 	return int(options.Version)
+}
+
+// SigningVersion uses the session's bound key unless a destination explicitly pins a profile.
+func (options RequestProofOptions) SigningVersion(signer *proof.Signer) int {
+	if options.Version != 0 {
+		return int(options.Version)
+	}
+	return signer.Version()
 }
 
 func (options RequestProofOptions) Validate() error {

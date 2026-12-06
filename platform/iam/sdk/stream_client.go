@@ -219,7 +219,7 @@ func (s *lazyProofClientStream) openWithFirstMessage(request any) (grpc.ClientSt
 		proofExpiresAt = generation.expiresAt
 	}
 	compact, err := generation.signer.SignUntil(proof.Binding{
-		Version:     s.proofOptions.VersionNumber(),
+		Version:     s.proofOptions.SigningVersion(generation.signer),
 		Metadata:    fields,
 		Transport:   proof.TransportGRPC,
 		Operation:   s.method,

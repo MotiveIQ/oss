@@ -70,15 +70,16 @@ const (
 // through their NewFromConfig constructor, or use NewAuthenticatedRoundTripper
 // for HTTPS REST, so the SDK can sign the exact request.
 type SessionCredentials struct {
-	roleURN     string
-	webIdentity WebIdentityTokenProvider
-	sessionName string
-	duration    time.Duration
-	conn        *grpc.ClientConn
-	sts         iamv1.STSClient
-	now         func() time.Time
-	logger      *slog.Logger
-	cache       *sessionCache
+	proofVersion int
+	roleURN      string
+	webIdentity  WebIdentityTokenProvider
+	sessionName  string
+	duration     time.Duration
+	conn         *grpc.ClientConn
+	sts          iamv1.STSClient
+	now          func() time.Time
+	logger       *slog.Logger
+	cache        *sessionCache
 
 	mu         sync.Mutex
 	generation *credentialGeneration // immutable; atomically replaced under mu
@@ -137,15 +138,16 @@ func newSessionCredentials(cfg *Config) (*SessionCredentials, error) {
 		webIdentity = webIdentityTokenFileProvider(cfg.WebIdentityTokenFile)
 	}
 	return &SessionCredentials{
-		roleURN:     cfg.RoleURN,
-		webIdentity: webIdentity,
-		sessionName: cfg.sessionName,
-		duration:    cfg.sessionDuration,
-		conn:        conn,
-		sts:         iamv1.NewSTSClient(conn),
-		now:         cfg.now,
-		logger:      cfg.logger,
-		cache:       newSessionCache(cfg),
+		proofVersion: cfg.stsGRPCProof.VersionNumber(),
+		roleURN:      cfg.RoleURN,
+		webIdentity:  webIdentity,
+		sessionName:  cfg.sessionName,
+		duration:     cfg.sessionDuration,
+		conn:         conn,
+		sts:          iamv1.NewSTSClient(conn),
+		now:          cfg.now,
+		logger:       cfg.logger,
+		cache:        newSessionCache(cfg),
 	}, nil
 }
 
@@ -285,7 +287,7 @@ func (p *SessionCredentials) exchangeWebIdentity(ctx context.Context, web string
 		SessionName:      p.sessionName,
 		DurationSeconds:  int64(p.duration / time.Second),
 	}
-	requestSigner, err := proof.GenerateSigner(nil)
+	requestSigner, err := proof.GenerateForVersion(p.proofVersion)
 	if err != nil {
 		return nil, fmt.Errorf("motiveiq: credentials: generate proof key: %w", err)
 	}

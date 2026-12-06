@@ -9,8 +9,10 @@ import (
 	"crypto/x509"
 	"fmt"
 	"os"
+	"strings"
 
 	motiveiq "go.motiveiq.dev/platform/iam/sdk"
+	sdktransport "go.motiveiq.dev/platform/iam/sdk/internal/transport"
 	"google.golang.org/grpc/credentials"
 )
 
@@ -36,6 +38,39 @@ func LoadIdentity(ctx context.Context, identity Identity, options ...motiveiq.Op
 	if identity.RoleURN == "" || identity.Provider == nil {
 		return nil, fmt.Errorf("a role and web identity source are required")
 	}
+	tlsConfig, err := ClientTLSConfig()
+	if err != nil {
+		return nil, err
+	}
+	endpoint := identity.STSEndpoint
+	if endpoint == "" {
+		endpoint = DefaultSTSEndpoint
+	}
+	base := []motiveiq.Option{
+		motiveiq.WithRoleURN(identity.RoleURN),
+		motiveiq.WithWebIdentityTokenFile(""),
+		motiveiq.WithWebIdentityTokenProvider(identity.Provider),
+		motiveiq.WithSTSEndpoint(endpoint),
+		motiveiq.WithSTSProofOrigin(identity.STSProofOrigin),
+		motiveiq.WithSessionName(identity.SessionName),
+		motiveiq.WithTransportCredentials(credentials.NewTLS(stsTLSConfig(tlsConfig))),
+		motiveiq.WithClientTransportCredentials(credentials.NewTLS(tlsConfig.Clone())),
+	}
+	return motiveiq.LoadDefaultConfig(ctx, append(base, options...)...)
+}
+
+func stsTLSConfig(base *tls.Config) *tls.Config {
+	name := strings.TrimSpace(os.Getenv(motiveiq.EnvSTSTLSServerName))
+	if name == "" {
+		return base
+	}
+	cfg := sdktransport.HybridTLS(name)
+	cfg.RootCAs = base.RootCAs
+	return cfg
+}
+
+// ClientTLSConfig loads the SDK's usual system and optional SSL_CERT_FILE trust anchors.
+func ClientTLSConfig() (*tls.Config, error) {
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	if path := os.Getenv("SSL_CERT_FILE"); path != "" {
 		data, err := os.ReadFile(path)
@@ -51,19 +86,5 @@ func LoadIdentity(ctx context.Context, identity Identity, options ...motiveiq.Op
 		}
 		tlsConfig.RootCAs = roots
 	}
-	endpoint := identity.STSEndpoint
-	if endpoint == "" {
-		endpoint = DefaultSTSEndpoint
-	}
-	base := []motiveiq.Option{
-		motiveiq.WithRoleURN(identity.RoleURN),
-		motiveiq.WithWebIdentityTokenFile(""),
-		motiveiq.WithWebIdentityTokenProvider(identity.Provider),
-		motiveiq.WithSTSEndpoint(endpoint),
-		motiveiq.WithSTSProofOrigin(identity.STSProofOrigin),
-		motiveiq.WithSessionName(identity.SessionName),
-		motiveiq.WithTransportCredentials(credentials.NewTLS(tlsConfig)),
-		motiveiq.WithClientTransportCredentials(credentials.NewTLS(tlsConfig.Clone())),
-	}
-	return motiveiq.LoadDefaultConfig(ctx, append(base, options...)...)
+	return tlsConfig, nil
 }

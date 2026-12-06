@@ -2,7 +2,7 @@ package motiveiq
 
 import (
 	"context"
-	"crypto/ed25519"
+
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -48,7 +48,7 @@ func newSessionCache(cfg *Config) *sessionCache {
 	if cfg.sessionCache == nil {
 		return nil
 	}
-	return &sessionCache{
+	cache := &sessionCache{
 		backend: cfg.sessionCache,
 		scope: []string{
 			strconv.Itoa(sessionCacheVersion), cfg.RoleURN, cfg.STSEndpoint,
@@ -56,6 +56,10 @@ func newSessionCache(cfg *Config) *sessionCache {
 			strconv.FormatInt(int64(cfg.sessionDuration), 10),
 		},
 	}
+	if v := cfg.stsGRPCProof.VersionNumber(); v != proof.Version3 {
+		cache.scope = append(cache.scope, strconv.Itoa(v))
+	}
+	return cache
 }
 
 func (c *sessionCache) key(webIdentity string) string {
@@ -68,13 +72,14 @@ func (c *sessionCache) key(webIdentity string) string {
 }
 
 type sessionCacheRecord struct {
-	Version    int       `json:"version"`
-	Key        string    `json:"key"`
-	Token      string    `json:"token"`
-	ProofSeed  []byte    `json:"proof_seed"`
-	Thumbprint string    `json:"proof_key_thumbprint"`
-	ExpiresAt  time.Time `json:"expires_at"`
-	RefreshAt  time.Time `json:"refresh_at"`
+	Version      int       `json:"version"`
+	Key          string    `json:"key"`
+	Token        string    `json:"token"`
+	ProofVersion int       `json:"proof_version,omitempty"`
+	ProofSeed    []byte    `json:"proof_seed"`
+	Thumbprint   string    `json:"proof_key_thumbprint"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	RefreshAt    time.Time `json:"refresh_at"`
 }
 
 // retrieve runs credential policy within the backend's exclusive transaction.
@@ -84,6 +89,9 @@ func (c *sessionCache) retrieve(ctx context.Context, provider *SessionCredential
 	var generation *credentialGeneration
 	err := c.backend.Update(ctx, key, func(payload []byte) ([]byte, error) {
 		previous := decodeSessionCache(payload, key)
+		if previous != nil && previous.signer.Version() != provider.proofVersion {
+			previous = nil
+		}
 		now := provider.now()
 		if previous != nil && now.Before(previous.expiresAt) && now.Before(previous.refreshAt) {
 			generation = previous
@@ -132,11 +140,15 @@ func decodeSessionCache(payload []byte, key string) *credentialGeneration {
 		return nil
 	}
 	if record.Version != sessionCacheVersion || record.Key != key || record.Token == "" ||
-		len(record.ProofSeed) != ed25519.SeedSize || record.RefreshAt.IsZero() ||
+		record.RefreshAt.IsZero() ||
 		record.ExpiresAt.IsZero() || record.RefreshAt.After(record.ExpiresAt) {
 		return nil
 	}
-	signer, err := proof.NewSigner(ed25519.NewKeyFromSeed(record.ProofSeed), nil)
+	v := record.ProofVersion
+	if v == 0 {
+		v = proof.Version3
+	}
+	signer, err := proof.RestoreSigner(v, record.ProofSeed)
 	if err != nil || signer.Thumbprint() != record.Thumbprint {
 		return nil
 	}
@@ -151,6 +163,9 @@ func encodeSessionCache(key string, generation *credentialGeneration) ([]byte, e
 		Version: sessionCacheVersion, Key: key, Token: generation.token,
 		ProofSeed: generation.signer.Seed(), Thumbprint: generation.signer.Thumbprint(),
 		ExpiresAt: generation.expiresAt, RefreshAt: generation.refreshAt,
+	}
+	if v := generation.signer.Version(); v != proof.Version3 {
+		record.ProofVersion = v
 	}
 	return json.Marshal(record)
 }

@@ -7,6 +7,7 @@ go_library(
         "delegation.go",
         "grpc_proof.go",
         "http.go",
+        "hybrid_tls.go",
         "request_proof.go",
     ],
     importpath = "go.motiveiq.dev/platform/iam/sdk/internal/transport",

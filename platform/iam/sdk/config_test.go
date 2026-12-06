@@ -132,3 +132,22 @@ func TestLoadDefaultConfigRejectsLegacyRoleURN(t *testing.T) {
 		t.Fatal("accepted a role URN in the retired namespace")
 	}
 }
+
+func TestWorkloadProofAlgorithm(t *testing.T) {
+	t.Setenv(EnvRequestProofAlgorithm, "ML-DSA-44")
+	cfg, err := LoadDefaultConfig(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.stsGRPCProof.Version != ProofV4 {
+		t.Fatal("configured workload did not select ML-DSA")
+	}
+	cfg, err = LoadDefaultConfig(context.Background(), WithSTSGRPCProof(RequestProofOptions{Version: ProofV3}))
+	if err != nil || cfg.stsGRPCProof.Version != ProofV3 {
+		t.Fatal("explicit proof profile did not override environment")
+	}
+	t.Setenv(EnvRequestProofAlgorithm, "unsupported")
+	if _, err = LoadDefaultConfig(context.Background()); err == nil {
+		t.Fatal("accepted unknown proof algorithm")
+	}
+}

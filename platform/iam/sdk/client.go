@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -220,15 +221,23 @@ func (r *clientRuntime) connection(serviceKey, endpoint, origin string) (*grpc.C
 	// SDK interceptor the innermost one: it signs the final request state and
 	// sees authentication metadata introduced anywhere earlier in the chain.
 	dialOpts = append(dialOpts, r.cfg.clientDialOpts...)
-	if name := r.cfg.serviceTLSServerNames[serviceKey]; name != "" {
-		tc := r.cfg.clientTransportCreds.Clone()
-		if tc.Info().SecurityProtocol != "tls" {
-			return nil, fmt.Errorf("motiveiq: service TLS server name requires TLS credentials")
+	if options, ok := r.cfg.serviceTLS[serviceKey]; ok {
+		if options.hybrid {
+			if options.name == "" {
+				return nil, fmt.Errorf("motiveiq: %s TLS server name is empty", serviceKey)
+			}
+			cfg := sdktransport.HybridTLS(options.name)
+			dialOpts = append(dialOpts, grpc.WithTransportCredentials(credentials.NewTLS(cfg)))
+		} else if options.name != "" {
+			tc := r.cfg.clientTransportCreds.Clone()
+			if tc.Info().SecurityProtocol != "tls" {
+				return nil, fmt.Errorf("motiveiq: service TLS server name requires TLS credentials")
+			}
+			if err := tc.OverrideServerName(options.name); err != nil {
+				return nil, fmt.Errorf("motiveiq: TLS server name: %w", err)
+			}
+			dialOpts = append(dialOpts, grpc.WithTransportCredentials(tc))
 		}
-		if err := tc.OverrideServerName(name); err != nil {
-			return nil, fmt.Errorf("motiveiq: TLS server name: %w", err)
-		}
-		dialOpts = append(dialOpts, grpc.WithTransportCredentials(tc))
 	}
 	creds, err := r.cfg.Credentials()
 	if err != nil {
@@ -272,7 +281,7 @@ func (r *clientRuntime) proofUnaryInterceptor(origin string, creds *SessionCrede
 		}
 		wireRequest, requestDigest, wireOptions, err := proofgrpc.Encode(message, options.VersionNumber())
 		if hasDelegation {
-			if method != delegated.Method || origin != delegated.Origin || req != delegated.Request || options.VersionNumber() != proof.Version3 {
+			if method != delegated.Method || origin != delegated.Origin || req != delegated.Request {
 				return status.Error(codes.InvalidArgument, "delegated request does not match prepared scope")
 			}
 			wireRequest, requestDigest, wireOptions = proofgrpc.EncodePayload(delegated.Payload)
@@ -299,7 +308,7 @@ func (r *clientRuntime) proofUnaryInterceptor(origin string, creds *SessionCrede
 			proofExpiresAt = generation.expiresAt
 		}
 		compact, err := generation.signer.SignUntil(proof.Binding{
-			Version:     options.VersionNumber(),
+			Version:     options.SigningVersion(generation.signer),
 			Metadata:    fields,
 			Transport:   proof.TransportGRPC,
 			Operation:   method,

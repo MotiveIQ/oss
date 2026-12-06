@@ -2,6 +2,8 @@ package config
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"os"
@@ -442,5 +444,21 @@ func TestCanonicalWorkloadCannotBorrowLegacyIdentity(t *testing.T) {
 				t.Fatal("missing explicit profile fell back to workload")
 			}
 		})
+	}
+}
+
+func TestSTSProfileHybridTLS(t *testing.T) {
+	base := &tls.Config{RootCAs: x509.NewCertPool(), MinVersion: tls.VersionTLS12}
+	t.Setenv(motiveiq.EnvSTSTLSServerName, "")
+	if stsTLSConfig(base) != base {
+		t.Fatal("profile lost its default transport")
+	}
+	t.Setenv(motiveiq.EnvSTSTLSServerName, "sts.example")
+	got := stsTLSConfig(base)
+	if got.ServerName != "sts.example" || got.RootCAs != base.RootCAs || got.MinVersion != tls.VersionTLS13 || len(got.CurvePreferences) != 1 || got.CurvePreferences[0] != tls.X25519MLKEM768 {
+		t.Fatal("profile STS transport must require authenticated hybrid TLS with configured roots")
+	}
+	if base.ServerName != "" || base.MinVersion != tls.VersionTLS12 {
+		t.Fatal("STS settings leaked into service connections")
 	}
 }

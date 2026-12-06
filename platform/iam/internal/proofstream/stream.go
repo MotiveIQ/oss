@@ -34,7 +34,7 @@ var ErrFrame = errors.New("invalid signed upload frame")
 // Parse validates control framing before allocating protobuf fields. Application
 // bytes remain opaque and retain ordinary protobuf evolution semantics.
 func Parse(f *iamv1.SignedStreamFrame) (*iamv1.RequestStreamFrameBody, error) {
-	if f == nil || len(f.Body) > MaxBody || len(f.Proof) == 0 || len(f.Proof) > MaxCredential || len(f.SessionToken) > MaxCredential || len(f.ProtoReflect().GetUnknown()) != 0 || proto.Size(f) > MaxEnvelope {
+	if f == nil || len(f.Body) > MaxBody || len(f.Proof) == 0 || len(f.Proof) > proof.MaxEncodedSize || len(f.SessionToken) > MaxCredential || len(f.ProtoReflect().GetUnknown()) != 0 || proto.Size(f) > MaxEnvelope {
 		return nil, ErrFrame
 	}
 	b := new(iamv1.RequestStreamFrameBody)
@@ -122,7 +122,6 @@ func FrameID(f *iamv1.SignedStreamFrame) [32]byte {
 }
 
 func binding(base proof.Binding, token string, b *iamv1.RequestStreamFrameBody, raw []byte) proof.Binding {
-	base.Version = proof.Version3
 	base.Transport = Transport
 	base.Method = "POST"
 	base.RequestHash = proof.Digest(raw)
@@ -185,6 +184,7 @@ func NewEncoder(signer *proof.Signer, token string, base proof.Binding, deadline
 	if _, err := rand.Read(id); err != nil {
 		return nil, err
 	}
+	base.Version = signer.Version()
 	return &Encoder{state: state{id: id}, signer: signer, token: token, base: base, deadline: deadline.Truncate(time.Second), now: now}, nil
 }
 func (e *Encoder) Open(payload []byte) (*iamv1.SignedStreamFrame, error) {
@@ -251,6 +251,10 @@ func NewDecoder(f *iamv1.SignedStreamFrame, base proof.Binding, thumbprint strin
 		deadline = sessionExpiry
 	}
 	if !now().Before(deadline) {
+		return nil, nil, zero, ErrFrame
+	}
+	base.Version, err = proof.UnverifiedVersion(f.Proof)
+	if err != nil {
 		return nil, nil, zero, ErrFrame
 	}
 	d := &Decoder{state: state{id: bytes.Clone(b.StreamId)}, base: base, token: f.SessionToken, thumbprint: thumbprint, deadline: deadline, verifier: proof.NewVerifier(now), now: now}

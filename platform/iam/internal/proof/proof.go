@@ -19,6 +19,8 @@ import (
 const (
 	// Version3 binds exact payload bytes and singleton application metadata.
 	Version3 = 3
+	// Version4 retains v3 request binding and requires an ML-DSA-44 proof key.
+	Version4 = 4
 	// ProtocolVersion is the default profile for new proofs.
 	ProtocolVersion = Version3
 	// MaxLifetime is the largest accepted exp-iat interval. Exact duplicate
@@ -29,7 +31,7 @@ const (
 	// proof after its signed expiration.
 	MaxClockSkew = 5 * time.Second
 	// MaxEncodedSize bounds attacker-controlled compact proofs before parsing.
-	MaxEncodedSize = 16 * 1024
+	MaxEncodedSize = 20 * 1024
 	maxHeaderSize  = 2 * 1024
 	maxPayloadSize = 10 * 1024
 	proofIDBytes   = 16 // 128 random bits; verification accepts at least 96
@@ -52,9 +54,9 @@ type wireHeader struct {
 }
 
 type signingHeader struct {
-	Type      string    `json:"typ"`
-	Algorithm string    `json:"alg"`
-	JWK       publicJWK `json:"jwk"`
+	Type      string `json:"typ"`
+	Algorithm string `json:"alg"`
+	JWK       any    `json:"jwk"`
 }
 
 type wireClaims struct {
@@ -74,7 +76,7 @@ type wireClaims struct {
 
 // SupportedVersion is shared by signers, receivers, and delegated PDP evidence.
 // Retired profiles are never accepted, including when explicitly configured.
-func SupportedVersion(version int) bool { return version == Version3 }
+func SupportedVersion(version int) bool { return version == Version3 || version == Version4 }
 
 // UnverifiedVersion selects a verification profile only. It authenticates
 // nothing; callers must subsequently Verify with that exact expected version.
@@ -145,8 +147,11 @@ func (s *Signer) SignUntil(binding Binding, issuedAt, expiresAt time.Time) (stri
 }
 
 func (s *Signer) signUntil(binding Binding, issuedAt, expiresAt time.Time) (string, error) {
-	if s == nil || len(s.private) != ed25519.PrivateKeySize {
+	if s == nil || (s.mlKey == nil && len(s.private) != ed25519.PrivateKeySize) {
 		return "", fmt.Errorf("proof: sign: signer is not initialized")
+	}
+	if binding.version() != s.Version() {
+		return "", ErrBinding
 	}
 	if err := validateBinding(binding); err != nil {
 		return "", err
@@ -171,11 +176,16 @@ func (s *Signer) signUntil(binding Binding, issuedAt, expiresAt time.Time) (stri
 		return "", fmt.Errorf("proof: generate proof ID: %w", err)
 	}
 
-	headerJSON, err := json.Marshal(signingHeader{
+	header := signingHeader{
 		Type:      "dpop+jwt",
 		Algorithm: "EdDSA",
 		JWK:       s.jwk(),
-	})
+	}
+	if s.mlKey != nil {
+		header.Algorithm = "ML-DSA-44"
+		header.JWK = mlJWK(s.mlKey.PublicKey())
+	}
+	headerJSON, err := json.Marshal(header)
 	if err != nil {
 		return "", fmt.Errorf("proof: marshal JOSE header: %w", err)
 	}
@@ -209,7 +219,15 @@ func (s *Signer) signUntil(binding Binding, issuedAt, expiresAt time.Time) (stri
 	headerSegment := rawBase64URL.EncodeToString(headerJSON)
 	payloadSegment := rawBase64URL.EncodeToString(payloadJSON)
 	signingInput := headerSegment + "." + payloadSegment
-	signature := ed25519.Sign(s.private, []byte(signingInput))
+	var signature []byte
+	if s.mlKey != nil {
+		signature, err = s.mlKey.Sign(nil, []byte(signingInput), nil)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		signature = ed25519.Sign(s.private, []byte(signingInput))
+	}
 	compact := signingInput + "." + rawBase64URL.EncodeToString(signature)
 	if len(compact) > MaxEncodedSize {
 		return "", fmt.Errorf("proof: encoded proof exceeds %d bytes", MaxEncodedSize)
@@ -259,7 +277,7 @@ func (v *Verifier) verify(compact string, expected Binding, commitmentOnly bool)
 		return Verification{}, fmt.Errorf("%w: payload encoding or size", ErrMalformed)
 	}
 	signature, err := decodeCanonicalBase64URL(parts[2])
-	if err != nil || len(signature) != ed25519.SignatureSize {
+	if err != nil {
 		return Verification{}, fmt.Errorf("%w: signature encoding or size", ErrMalformed)
 	}
 
@@ -270,15 +288,9 @@ func (v *Verifier) verify(compact string, expected Binding, commitmentOnly bool)
 	if header.Type != "dpop+jwt" {
 		return Verification{}, fmt.Errorf("%w: typ must be dpop+jwt", ErrHeader)
 	}
-	if header.Algorithm != "EdDSA" {
-		return Verification{}, fmt.Errorf("%w: alg must be EdDSA", ErrHeader)
-	}
-	public, thumbprint, err := parsePublicJWK(header.JWK)
+	thumbprint, err := verifySignature(header, expected.version(), []byte(parts[0]+"."+parts[1]), signature)
 	if err != nil {
 		return Verification{}, err
-	}
-	if !ed25519.Verify(public, []byte(parts[0]+"."+parts[1]), signature) {
-		return Verification{}, ErrSignature
 	}
 
 	var claims wireClaims
@@ -306,9 +318,6 @@ func (v *Verifier) verify(compact string, expected Binding, commitmentOnly bool)
 		return Verification{}, err
 	}
 	if err := exactMembers(headerJSON, "typ", "alg", "jwk"); err != nil {
-		return Verification{}, err
-	}
-	if err := exactMembers(header.JWK, "kty", "crv", "x"); err != nil {
 		return Verification{}, err
 	}
 	_, tokenHashPresent := claimMembers["ath"]

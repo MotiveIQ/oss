@@ -157,3 +157,32 @@ func TestGoldenV3CompactProof(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMLProfileCannotDowngradeAndRestoresBoundKey(t *testing.T) {
+	signer, err := GenerateForVersion(Version4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := RestoreSigner(Version4, signer.Seed())
+	if err != nil || restored.Thumbprint() != signer.Thumbprint() {
+		t.Fatal("restoring ML proof key", err)
+	}
+	binding := grpcBinding()
+	binding.Version = Version4
+	compact, err := restored.Sign(binding, goldenTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := NewVerifier(func() time.Time { return goldenTime })
+	evidence, err := v.Verify(compact, binding)
+	if err != nil || evidence.KeyThumbprint != restored.Thumbprint() {
+		t.Fatal("verifying ML proof", err)
+	}
+	binding.Version = Version3
+	if _, err = v.Verify(compact, binding); err == nil {
+		t.Fatal("accepted v4 as v3")
+	}
+	if _, err = signer.Sign(binding, goldenTime); err == nil {
+		t.Fatal("signed v3 with ML key")
+	}
+}

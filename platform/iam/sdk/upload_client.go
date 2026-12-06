@@ -127,6 +127,9 @@ func (s *signedUploadClientStream) open() error {
 		deadline = d
 	}
 	deadline = deadline.Truncate(time.Second)
+	if s.proofOptions.SigningVersion(gen.signer) != gen.signer.Version() {
+		return status.Error(codes.InvalidArgument, "session key does not match requested proof profile")
+	}
 	s.encoder, err = proofstream.NewEncoder(gen.signer, gen.token, proof.Binding{Operation: s.method, TargetURI: target, Metadata: fields}, deadline, s.now)
 	if err != nil {
 		return err

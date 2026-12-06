@@ -5,7 +5,7 @@ import (
 )
 
 // WithServiceGRPCProof selects the sending profile for one SDK service key.
-// It defaults to v3; every replica of the destination must support it.
+// A zero version follows the bound session key.
 func WithServiceGRPCProof(serviceKey string, options RequestProofOptions) Option {
 	options = sdktransport.CopyProofOptions(options)
 	return func(c *Config) { c.serviceGRPCProof[serviceKey] = sdktransport.CopyProofOptions(options) }

@@ -2,6 +2,7 @@ package proof
 
 import (
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -30,6 +31,7 @@ type publicJWK struct {
 // Signer owns one caller proof key. It is safe for concurrent use. The
 // private key never appears in a proof or a returned verification value.
 type Signer struct {
+	mlKey      *mldsa.PrivateKey
 	private    ed25519.PrivateKey
 	public     ed25519.PublicKey
 	thumbprint string
@@ -82,7 +84,121 @@ func (s *Signer) Thumbprint() string { return s.thumbprint }
 // Seed returns a copy of the private Ed25519 seed for credential-cache
 // persistence. It is secret material and must be stored with the same
 // protections as the session token, never logged or included in a proof.
-func (s *Signer) Seed() []byte { return s.private.Seed() }
+func (s *Signer) Seed() []byte {
+	if s.mlKey != nil {
+		return s.mlKey.Bytes()
+	}
+	return s.private.Seed()
+}
+
+func (s *Signer) Version() int {
+	if s.mlKey != nil {
+		return Version4
+	}
+	return Version3
+}
+
+// GenerateForVersion binds the session to a single proof algorithm.
+func GenerateForVersion(v int) (*Signer, error) {
+	switch v {
+	case Version3:
+		return GenerateSigner(nil)
+	case Version4:
+		k, err := mldsa.GenerateKey(mldsa.MLDSA44())
+		if err != nil {
+			return nil, err
+		}
+		return newMLSigner(k), nil
+	default:
+		return nil, ErrBinding
+	}
+}
+
+func RestoreSigner(v int, seed []byte) (*Signer, error) {
+	switch v {
+	case Version3:
+		if len(seed) != ed25519.SeedSize {
+			return nil, ErrJWK
+		}
+		return NewSigner(ed25519.NewKeyFromSeed(seed), nil)
+	case Version4:
+		k, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), seed)
+		if err != nil {
+			return nil, err
+		}
+		return newMLSigner(k), nil
+	default:
+		return nil, ErrJWK
+	}
+}
+
+// Field order is the canonical RFC 9964 thumbprint order.
+type akp struct {
+	Algorithm string `json:"alg"`
+	KeyType   string `json:"kty"`
+	Public    string `json:"pub"`
+}
+
+func mlJWK(k *mldsa.PublicKey) akp {
+	return akp{"ML-DSA-44", "AKP", rawBase64URL.EncodeToString(k.Bytes())}
+}
+
+func (k akp) thumbprint() string {
+	b, _ := json.Marshal(k)
+	d := sha256.Sum256(b)
+	return rawBase64URL.EncodeToString(d[:])
+}
+
+func newMLSigner(k *mldsa.PrivateKey) *Signer {
+	return &Signer{mlKey: k, thumbprint: mlJWK(k.PublicKey()).thumbprint(), random: rand.Reader}
+}
+
+func verifySignature(header wireHeader, version int, message, signature []byte) (string, error) {
+	if version == Version4 {
+		if header.Algorithm != "ML-DSA-44" {
+			return "", ErrHeader
+		}
+		if len(signature) != mldsa.MLDSA44SignatureSize {
+			return "", ErrMalformed
+		}
+		if err := exactMembers(header.JWK, "alg", "kty", "pub"); err != nil {
+			return "", ErrJWK
+		}
+		var k akp
+		if err := unmarshalStrict(header.JWK, &k); err != nil || k.Algorithm != header.Algorithm || k.KeyType != "AKP" {
+			return "", ErrJWK
+		}
+		b, err := decodeCanonicalBase64URL(k.Public)
+		if err != nil {
+			return "", ErrJWK
+		}
+		public, err := mldsa.NewPublicKey(mldsa.MLDSA44(), b)
+		if err != nil {
+			return "", ErrJWK
+		}
+		if err = mldsa.Verify(public, message, signature, nil); err != nil {
+			return "", ErrSignature
+		}
+		return k.thumbprint(), nil
+	}
+	if header.Algorithm != "EdDSA" {
+		return "", ErrHeader
+	}
+	if len(signature) != ed25519.SignatureSize {
+		return "", ErrMalformed
+	}
+	if err := exactMembers(header.JWK, "kty", "crv", "x"); err != nil {
+		return "", ErrJWK
+	}
+	public, thumbprint, err := parsePublicJWK(header.JWK)
+	if err != nil {
+		return "", err
+	}
+	if !ed25519.Verify(public, message, signature) {
+		return "", ErrSignature
+	}
+	return thumbprint, nil
+}
 
 func (s *Signer) jwk() publicJWK {
 	return publicJWK{

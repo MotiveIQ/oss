@@ -35,11 +35,13 @@ import (
 // injects RoleURN, WebIdentityTokenFile, and STSEndpoint;
 // deployment configuration supplies the rest.
 const (
-	EnvRoleURN              = "IQ_ROLE_URN"
-	EnvWebIdentityTokenFile = "IQ_WEB_IDENTITY_TOKEN_FILE"
-	EnvSTSEndpoint          = "IQ_STS_ENDPOINT"
-	EnvSTSProofOrigin       = "IQ_STS_PROOF_ORIGIN"
-	EnvSessionName          = "IQ_SESSION_NAME"
+	EnvRoleURN               = "IQ_ROLE_URN"
+	EnvWebIdentityTokenFile  = "IQ_WEB_IDENTITY_TOKEN_FILE"
+	EnvSTSEndpoint           = "IQ_STS_ENDPOINT"
+	EnvRequestProofAlgorithm = "IQ_REQUEST_PROOF_ALGORITHM"
+	EnvSTSTLSServerName      = "IQ_STS_TLS_SERVER_NAME"
+	EnvSTSProofOrigin        = "IQ_STS_PROOF_ORIGIN"
+	EnvSessionName           = "IQ_SESSION_NAME"
 )
 
 // DefaultSTSProofOrigin is the production logical HTTPS origin bound into STS
@@ -75,15 +77,15 @@ type Config struct {
 	// The STS dials above intentionally retain their
 	// current mesh-internal transport defaults, while externally reachable
 	// product clients default to TLS.
-	clientTransportCreds  credentials.TransportCredentials
-	clientDialOpts        []grpc.DialOption
-	serviceEndpoints      map[string]string
-	serviceOrigins        map[string]string
-	serviceTLSServerNames map[string]string
-	endpointResolver      EndpointResolver
-	clientRuntime         *clientRuntime
-	serviceGRPCProof      map[string]RequestProofOptions
-	stsGRPCProof          RequestProofOptions
+	clientTransportCreds credentials.TransportCredentials
+	clientDialOpts       []grpc.DialOption
+	serviceEndpoints     map[string]string
+	serviceOrigins       map[string]string
+	serviceTLS           map[string]serviceTLSOptions
+	endpointResolver     EndpointResolver
+	clientRuntime        *clientRuntime
+	serviceGRPCProof     map[string]RequestProofOptions
+	stsGRPCProof         RequestProofOptions
 
 	logger *slog.Logger
 	now    func() time.Time
@@ -234,6 +236,16 @@ func LoadDefaultConfig(_ context.Context, opts ...Option) (*Config, error) {
 		serviceOrigins:       make(map[string]string),
 		serviceGRPCProof:     make(map[string]RequestProofOptions),
 	}
+	if name := strings.TrimSpace(os.Getenv(EnvSTSTLSServerName)); name != "" {
+		cfg.transportCreds = credentials.NewTLS(sdktransport.HybridTLS(name))
+	}
+	switch algorithm := strings.TrimSpace(os.Getenv(EnvRequestProofAlgorithm)); algorithm {
+	case "", "Ed25519":
+	case "ML-DSA-44":
+		cfg.stsGRPCProof.Version = ProofV4
+	default:
+		return nil, fmt.Errorf("motiveiq: unsupported %s value %q", EnvRequestProofAlgorithm, algorithm)
+	}
 	for _, opt := range opts {
 		opt(cfg)
 	}
@@ -328,14 +340,28 @@ func (c *Config) dialOptions() []grpc.DialOption {
 	return append(opts, c.dialOpts...)
 }
 
-// WithServiceTLSServerName sets the verified backend certificate name when an
-// internal dial address differs from it. It does not change the proof origin.
-// This option requires TLS transport credentials; it never disables validation.
+type serviceTLSOptions struct {
+	name   string
+	hybrid bool
+}
+
+// WithServiceTLSServerName sets the verified hostname on the service's existing
+// TLS credentials, preserving the caller's roots and logical proof origin.
 func WithServiceTLSServerName(serviceKey, name string) Option {
+	return withServiceTLS(serviceKey, serviceTLSOptions{name: name})
+}
+
+// WithServiceHybridTLS requires TLS 1.3 and X25519MLKEM768 for this service.
+// The certificate must chain to system roots and match name.
+func WithServiceHybridTLS(serviceKey, name string) Option {
+	return withServiceTLS(serviceKey, serviceTLSOptions{name: name, hybrid: true})
+}
+
+func withServiceTLS(serviceKey string, options serviceTLSOptions) Option {
 	return func(c *Config) {
-		if c.serviceTLSServerNames == nil {
-			c.serviceTLSServerNames = make(map[string]string)
+		if c.serviceTLS == nil {
+			c.serviceTLS = make(map[string]serviceTLSOptions)
 		}
-		c.serviceTLSServerNames[serviceKey] = name
+		c.serviceTLS[serviceKey] = options
 	}
 }
