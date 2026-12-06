@@ -12,10 +12,10 @@ type ProofVersion int
 const ProofV3 ProofVersion = proof.Version3
 const ProofV4 ProofVersion = proof.Version4
 
-// RequestProofOptions controls signing for one destination. Zero Version means v3.
+// RequestProofOptions controls signing for one destination. New sessions default to ML-DSA-44 (v4).
 // SignedMetadata lists required singleton ASCII gRPC metadata fields or HTTP
 // headers. Both peers configure the same set. Values are compared exactly;
-// surrounding whitespace is rejected. Metadata binding requires v3. An
+// surrounding whitespace is rejected. Both supported profiles bind metadata. An
 // authentication failure never triggers a retry with another profile.
 type RequestProofOptions struct {
 	Version        ProofVersion
@@ -29,7 +29,7 @@ func CopyProofOptions(options RequestProofOptions) RequestProofOptions {
 
 func (options RequestProofOptions) VersionNumber() int {
 	if options.Version == 0 {
-		return proof.ProtocolVersion
+		return proof.Version4
 	}
 	return int(options.Version)
 }

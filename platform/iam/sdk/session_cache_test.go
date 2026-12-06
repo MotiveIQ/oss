@@ -93,6 +93,46 @@ func TestSessionCacheReuseAndRefresh(t *testing.T) {
 	}
 }
 
+// A rolling upgrade can run both SDK versions against the same cache directory.
+func TestSessionCacheUpgradeFromEd25519(t *testing.T) {
+	t.Setenv(EnvRequestProofAlgorithm, "")
+	clock := newFakeClock()
+	sts, address := startFakeSTS(t, clock.Now, 15*time.Minute)
+	cache, file := newMemorySessionCache(), writeTokenFile(t, "web-token")
+	load := func(opts ...Option) *credentialGeneration {
+		config := cachedTestConfig(t, clock, address, file, cache, opts...)
+		return mustGeneration(t, mustCredentials(t, config))
+	}
+	ed25519 := WithSTSGRPCProof(RequestProofOptions{Version: ProofV3})
+	legacy := load(ed25519)
+	if legacy.signer.Version() != proof.Version3 {
+		t.Fatal("expected an Ed25519 session")
+	}
+	for _, payload := range cache.records {
+		var record sessionCacheRecord
+		if err := json.Unmarshal(payload, &record); err != nil || record.ProofVersion != 0 {
+			t.Fatal("legacy cache fixture must use the original unversioned key format")
+		}
+	}
+	current := load()
+	if current.signer.Version() != proof.Version4 || current.token == legacy.token ||
+		current.signer.Thumbprint() == legacy.signer.Thumbprint() {
+		t.Fatal("upgrade did not exchange the web identity for a new ML-DSA-bound session")
+	}
+	if restored := load(ed25519); restored.token != legacy.token || restored.signer.Thumbprint() != legacy.signer.Thumbprint() {
+		t.Fatal("upgrade overwrote the Ed25519 session used by existing callers")
+	}
+	clock.Advance(current.refreshAt.Sub(clock.Now()))
+	renewed := load()
+	if renewed.signer.Version() != proof.Version4 || renewed.token == current.token ||
+		renewed.signer.Thumbprint() == current.signer.Thumbprint() {
+		t.Fatal("due renewal did not replace both the ML-DSA session and its proof key")
+	}
+	if calls, _, _, _ := sts.snapshot(); calls != 3 {
+		t.Fatalf("got %d STS exchanges, want legacy issuance, upgrade and renewal", calls)
+	}
+}
+
 func TestSessionCacheIsOptIn(t *testing.T) {
 	clock := newFakeClock()
 	sts, address := startFakeSTS(t, clock.Now, 15*time.Minute)
@@ -288,7 +328,7 @@ type cacheProcessResult struct {
 
 func cacheTestBinding(token string) proof.Binding {
 	return proof.Binding{
-		Version: proof.Version3, Transport: proof.TransportGRPC,
+		Version: proof.Version4, Transport: proof.TransportGRPC,
 		Operation: "/test.Service/Read", Method: "POST", TargetURI: "https://service.test/test.Service/Read",
 		RequestHash: proof.Digest([]byte("request")), BindToken: true, TokenHash: proof.Digest([]byte(token)),
 	}

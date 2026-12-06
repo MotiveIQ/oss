@@ -101,6 +101,7 @@ func TestProofStreamClientIsLazyAndBindsFirstFrame(t *testing.T) {
 				t.Fatalf("marshal first frame: %v", marshalErr)
 			}
 			if _, verifyErr := proof.NewVerifier(clock.Now).Verify(proofs[0], proof.Binding{
+				Version:     proof.Version4,
 				Transport:   proof.TransportGRPC,
 				Operation:   tc.method,
 				Method:      "POST",

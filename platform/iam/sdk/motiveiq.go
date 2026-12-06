@@ -249,9 +249,10 @@ func LoadDefaultConfig(_ context.Context, opts ...Option) (*Config, error) {
 		cfg.transportCreds = credentials.NewTLS(sdktransport.HybridTLS(name))
 	}
 	switch algorithm := strings.TrimSpace(os.Getenv(EnvRequestProofAlgorithm)); algorithm {
-	case "", "Ed25519":
-	case "ML-DSA-44":
+	case "", "ML-DSA-44":
 		cfg.stsGRPCProof.Version = ProofV4
+	case "Ed25519":
+		cfg.stsGRPCProof.Version = ProofV3
 	default:
 		return nil, fmt.Errorf("motiveiq: unsupported %s value %q", EnvRequestProofAlgorithm, algorithm)
 	}

@@ -152,6 +152,11 @@ func TestWorkloadProofAlgorithm(t *testing.T) {
 	if err != nil || cfg.stsGRPCProof.Version != ProofV3 {
 		t.Fatal("explicit proof profile did not override environment")
 	}
+	t.Setenv(EnvRequestProofAlgorithm, "Ed25519")
+	cfg, err = LoadDefaultConfig(t.Context())
+	if err != nil || cfg.stsGRPCProof.VersionNumber() != int(ProofV3) {
+		t.Fatal("Ed25519 environment setting did not select profile 3")
+	}
 	t.Setenv(EnvRequestProofAlgorithm, "unsupported")
 	if _, err = LoadDefaultConfig(context.Background()); err == nil {
 		t.Fatal("accepted unknown proof algorithm")

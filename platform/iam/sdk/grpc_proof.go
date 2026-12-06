@@ -11,7 +11,7 @@ func WithServiceGRPCProof(serviceKey string, options RequestProofOptions) Option
 	return func(c *Config) { c.serviceGRPCProof[serviceKey] = sdktransport.CopyProofOptions(options) }
 }
 
-// WithSTSGRPCProof selects the STS issuance profile; it defaults to v3.
+// WithSTSGRPCProof selects the STS issuance profile; new sessions default to ML-DSA-44 (v4).
 func WithSTSGRPCProof(options RequestProofOptions) Option {
 	options = sdktransport.CopyProofOptions(options)
 	return func(c *Config) { c.stsGRPCProof = sdktransport.CopyProofOptions(options) }

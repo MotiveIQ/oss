@@ -115,9 +115,6 @@ func (c *Command) loadSDKConfigWithOptions(ctx context.Context, roleURN string, 
 		motiveiq.WithServiceEndpoint(iamv1.ServiceKey, address),
 		motiveiq.WithServiceEndpoint(iamv1.STSServiceKey, address),
 	}
-	if address == IAMAddress && strings.TrimSpace(c.Env(motiveiq.EnvRequestProofAlgorithm)) == "" {
-		base = append(base, motiveiq.WithSTSGRPCProof(motiveiq.RequestProofOptions{Version: motiveiq.ProofV4}))
-	}
 	return sdkconfig.LoadIdentity(ctx, identity, append(base, options...)...)
 }
 

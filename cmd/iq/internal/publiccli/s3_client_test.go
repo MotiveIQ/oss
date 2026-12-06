@@ -3,7 +3,7 @@ package publiccli
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
@@ -159,18 +159,22 @@ func TestIQS3UsesSignedStreamingFacade(t *testing.T) {
 		rawHeader, _ := base64.RawURLEncoding.DecodeString(parts[0])
 		var header struct {
 			JWK struct {
-				X string `json:"x"`
+				Public string `json:"pub"`
 			} `json:"jwk"`
 		}
 		if err := json.Unmarshal(rawHeader, &header); err != nil {
 			t.Fatal(err)
 		}
-		public, _ := base64.RawURLEncoding.DecodeString(header.JWK.X)
+		public, _ := base64.RawURLEncoding.DecodeString(header.JWK.Public)
 		if i == 0 {
 			key = public
 		}
 		signature, _ := base64.RawURLEncoding.DecodeString(parts[2])
-		if !bytes.Equal(public, key) || !ed25519.Verify(public, []byte(parts[0]+"."+parts[1]), signature) {
+		verificationKey, err := mldsa.NewPublicKey(mldsa.MLDSA44(), public)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(public, key) || mldsa.Verify(verificationKey, []byte(parts[0]+"."+parts[1]), signature, nil) != nil {
 			t.Fatal("invalid per-frame signature")
 		}
 		rawClaims, _ := base64.RawURLEncoding.DecodeString(parts[1])
@@ -184,7 +188,7 @@ func TestIQS3UsesSignedStreamingFacade(t *testing.T) {
 			t.Fatal(err)
 		}
 		digest := sha256.Sum256(frame.Body)
-		if claims.Version != 3 || claims.Transport != "grpc-upload-v1" || claims.Hash != base64.RawURLEncoding.EncodeToString(digest[:]) || claims.Target != s3v1.ServiceOrigin+s3v1.DataPlane_PutObject_FullMethodName {
+		if claims.Version != 4 || claims.Transport != "grpc-upload-v1" || claims.Hash != base64.RawURLEncoding.EncodeToString(digest[:]) || claims.Target != s3v1.ServiceOrigin+s3v1.DataPlane_PutObject_FullMethodName {
 			t.Fatal("incorrect frame proof binding")
 		}
 		if data := body.GetData(); len(data) > 0 {

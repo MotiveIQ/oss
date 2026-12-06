@@ -70,7 +70,7 @@ func (s *proofConfigTestServer) GetCallerIdentity(ctx context.Context, _ *iamv1.
 	return &iamv1.GetCallerIdentityResponse{SessionId: "session_1"}, nil
 }
 
-func TestIQSharedConfigSignsV3ForIAMAndSTS(t *testing.T) {
+func TestIQSharedConfigSignsV4ForIAMAndSTS(t *testing.T) {
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
 	service := &proofConfigTestServer{}
@@ -237,7 +237,7 @@ func assertProofMetadata(t *testing.T, md metadata.MD, authorization, operation,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if claims.Version != 3 || claims.Operation != operation || claims.TargetURI != origin+operation {
+	if claims.Version != 4 || claims.Operation != operation || claims.TargetURI != origin+operation {
 		t.Fatalf("proof binding = version %d operation %q URI %q", claims.Version, claims.Operation, claims.TargetURI)
 	}
 	if authorization != "" && claims.TokenHash == "" {
@@ -289,15 +289,21 @@ func proofThumbprint(compact string) (string, error) {
 	}
 	var header struct {
 		JWK struct {
-			Curve   string `json:"crv"`
-			KeyType string `json:"kty"`
-			X       string `json:"x"`
+			Algorithm string `json:"alg"`
+			KeyType   string `json:"kty"`
+			Public    string `json:"pub"`
 		} `json:"jwk"`
 	}
 	if err := json.Unmarshal(headerJSON, &header); err != nil {
 		return "", err
 	}
-	canonical := []byte(fmt.Sprintf(`{"crv":%q,"kty":%q,"x":%q}`, header.JWK.Curve, header.JWK.KeyType, header.JWK.X))
+	if header.JWK.Algorithm != "ML-DSA-44" || header.JWK.KeyType != "AKP" || header.JWK.Public == "" {
+		return "", fmt.Errorf("expected an ML-DSA-44 public key")
+	}
+	canonical, err := json.Marshal(header.JWK)
+	if err != nil {
+		return "", err
+	}
 	digest := sha256.Sum256(canonical)
 	return base64.RawURLEncoding.EncodeToString(digest[:]), nil
 }

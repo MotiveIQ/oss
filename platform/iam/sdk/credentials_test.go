@@ -140,8 +140,8 @@ func TestCredentialsInitialExchange(t *testing.T) {
 	if requested != iamv1.SessionTokenType_SESSION_TOKEN_TYPE_PROOF_OF_POSSESSION || len(dpop) != 1 {
 		t.Fatalf("STS request token type = %v, dpop values = %d; want proof-bound issuance", requested, len(dpop))
 	}
-	if version, err := proof.UnverifiedVersion(dpop[0]); err != nil || version != proof.Version3 {
-		t.Fatalf("default STS proof version = %d, %v; want v3", version, err)
+	if version, err := proof.UnverifiedVersion(dpop[0]); err != nil || version != proof.Version4 {
+		t.Fatalf("default STS proof version = %d, %v; want v4", version, err)
 	}
 
 	// Cached: no second exchange while fresh.

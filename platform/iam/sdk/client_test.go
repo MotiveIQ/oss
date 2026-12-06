@@ -193,6 +193,7 @@ func TestProofUnaryInterceptorBindsBodyMethodURIAndToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected := proof.Binding{
+		Version:     proof.Version4,
 		Transport:   proof.TransportGRPC,
 		Operation:   method,
 		Method:      "POST",
@@ -254,6 +255,7 @@ func TestProofUnaryInterceptorDoesNotOutliveSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	verification, err := proof.NewVerifier(clock.Now).Verify(received.Get("dpop")[0], proof.Binding{
+		Version:     proof.Version4,
 		Transport:   proof.TransportGRPC,
 		Operation:   method,
 		Method:      "POST",
