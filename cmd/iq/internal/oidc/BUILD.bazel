@@ -13,6 +13,7 @@ go_library(
     deps = [
         "//platform/iam/sdk/config",
         "@com_github_coreos_go_oidc_v3//oidc",
+        "@com_github_go_jose_go_jose_v4//:go-jose",
         "@com_github_gofrs_flock//:flock",
         "@org_golang_x_oauth2//:oauth2",
     ],

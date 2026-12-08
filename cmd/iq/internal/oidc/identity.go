@@ -4,6 +4,9 @@ package oidc
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/sha3"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +19,7 @@ import (
 	"time"
 
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-jose/go-jose/v4"
 	"golang.org/x/oauth2"
 
 	sdkconfig "go.motiveiq.dev/platform/iam/sdk/config"
@@ -158,6 +162,23 @@ func (s *oidcSource) verify(ctx context.Context, provider *gooidc.Provider, raw 
 	return id, nil
 }
 
+// verifyAccessTokenHash checks the at_hash on the already verified compact ID
+// token. go-oidc implements the classical hashes. Hydra follows the OIDC token
+// hash guide for ML-DSA-44: the left 32 bytes of SHAKE256's 64-byte output.
+func verifyAccessTokenHash(id *gooidc.IDToken, verifiedRaw, access string) error {
+	if id.AccessTokenHash == "" {
+		return nil
+	}
+	if _, err := jose.ParseSignedCompact(verifiedRaw, []jose.SignatureAlgorithm{jose.MLDSA44}); err != nil {
+		return id.VerifyAccessToken(access)
+	}
+	expected := base64.RawURLEncoding.EncodeToString(sha3.SumSHAKE256([]byte(access), 32))
+	if subtle.ConstantTimeCompare([]byte(expected), []byte(id.AccessTokenHash)) != 1 {
+		return errors.New("ML-DSA-44 access token hash mismatch")
+	}
+	return nil
+}
+
 func (s *oidcSource) token(ctx context.Context, access bool) (sdkconfig.ProcessToken, error) {
 	ctx = gooidc.ClientContext(ctx, s.client)
 	var result sdkconfig.ProcessToken
@@ -206,7 +227,7 @@ func (s *oidcSource) token(ctx context.Context, access bool) (sdkconfig.ProcessT
 				if id.Subject != previous.Subject || !slices.Equal(id.Audience, previous.Audience) || (id.Nonce != "" && id.Nonce != record.Nonce) || before.AuthTime != after.AuthTime {
 					return nil, errors.New("OIDC refresh changed the authenticated identity")
 				}
-				if id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil {
+				if verifyAccessTokenHash(id, raw, token.AccessToken) != nil {
 					return nil, errors.New("OIDC refreshed access token hash mismatch")
 				}
 				record.IDToken, record.NoIDToken = raw, false

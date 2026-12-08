@@ -2,9 +2,11 @@ package oidc
 
 import (
 	"context"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha3"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -32,6 +34,7 @@ type testIssuer struct {
 	server                     *httptest.Server
 	signer                     jose.Signer
 	jwk                        jose.JSONWebKey
+	retained                   []jose.JSONWebKey
 	mu                         sync.Mutex
 	nonce, challenge, redirect string
 	refreshCount               int
@@ -63,7 +66,7 @@ func newIssuer(t *testing.T) *testIssuer {
 			}
 			_ = json.NewEncoder(w).Encode(metadata)
 		case "/custom/keys":
-			_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{f.jwk}})
+			_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: append([]jose.JSONWebKey{f.jwk}, f.retained...)})
 		case "/custom/authorize":
 			q := r.URL.Query()
 			if q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("client_id") != "test-client" || q.Get("nonce") == "" || q.Get("state") == "" {
@@ -433,5 +436,36 @@ func TestInvalidSignatureIsNotRefreshed(t *testing.T) {
 	}
 	if f.refreshCount != 0 {
 		t.Fatal("unverified cache was refreshed")
+	}
+}
+
+func TestExistingLoginRenewsWithMLDSA44(t *testing.T) {
+	f := newIssuer(t)
+	s := f.source(t)
+	login(t, s)
+	expire(t, s, f)
+
+	key, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.MLDSA44, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "pq"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.retained = []jose.JSONWebKey{f.jwk}
+	f.signer = signer
+	f.jwk = jose.JSONWebKey{Key: key.PublicKey(), KeyID: "pq", Algorithm: string(jose.MLDSA44), Use: "sig"}
+	f.metadata = func(m map[string]any) { m["id_token_signing_alg_values_supported"] = []string{"RS256", "ML-DSA-44"} }
+	f.mutate = func(c map[string]any) {
+		c["at_hash"] = base64.RawURLEncoding.EncodeToString(sha3.SumSHAKE256([]byte("opaque-access-token"), 64)[:32])
+	}
+	if _, err := s.token(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	login(t, s)
+	f.mutate = func(c map[string]any) { c["at_hash"] = "wrong" }
+	if err := s.Login(t.Context(), io.Discard); err == nil {
+		t.Fatal("accepted mismatched ML-DSA-44 at_hash")
 	}
 }

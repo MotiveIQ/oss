@@ -66,7 +66,7 @@ func (s *oidcSource) Login(ctx context.Context, output io.Writer) error {
 	if id.Nonce != nonce {
 		return errors.New("OIDC ID token nonce mismatch")
 	}
-	if id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil {
+	if verifyAccessTokenHash(id, raw, token.AccessToken) != nil {
 		return errors.New("OIDC access token hash mismatch")
 	}
 	err = s.update(ctx, func(*credentials) (*credentials, error) {
