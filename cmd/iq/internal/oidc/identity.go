@@ -140,7 +140,13 @@ func (s *oidcSource) discover(ctx context.Context) (*gooidc.Provider, *oauth2.Co
 }
 
 func (s *oidcSource) verify(ctx context.Context, provider *gooidc.Provider, raw string, allowExpired bool) (*gooidc.IDToken, error) {
-	id, err := provider.VerifierContext(ctx, &gooidc.Config{ClientID: s.config.ClientID, SkipExpiryCheck: allowExpired}).Verify(ctx, raw)
+	config := &gooidc.Config{ClientID: s.config.ClientID, SkipExpiryCheck: allowExpired}
+	// MotiveIQ also advertises RS256 for OIDC interoperability. Pin the
+	// verifier independently of discovery, including for cached identities.
+	if s.config.Issuer == "https://auth.platform.motiveiq.net/" {
+		config.SupportedSigningAlgs = []string{gooidc.MLDSA44}
+	}
+	id, err := provider.VerifierContext(ctx, config).Verify(ctx, raw)
 	if err != nil {
 		return nil, errors.New("OIDC ID token verification failed")
 	}

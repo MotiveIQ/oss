@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	gooidc "github.com/coreos/go-oidc/v3/oidc"
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/pelletier/go-toml/v2"
 
@@ -436,6 +437,28 @@ func TestInvalidSignatureIsNotRefreshed(t *testing.T) {
 	}
 	if f.refreshCount != 0 {
 		t.Fatal("unverified cache was refreshed")
+	}
+}
+
+func TestMotiveIQRejectsRSAIDTokens(t *testing.T) {
+	f := newIssuer(t)
+	s := f.source(t)
+	s.config.Issuer = "https://auth.platform.motiveiq.net/"
+	ctx := gooidc.ClientContext(t.Context(), s.client)
+	provider := (&gooidc.ProviderConfig{
+		IssuerURL: s.config.Issuer, JWKSURL: f.server.URL + "/custom/keys",
+		Algorithms: []string{gooidc.RS256, gooidc.MLDSA44},
+	}).NewProvider(ctx)
+	claims := f.claims()
+	claims["iss"] = s.config.Issuer
+	raw := f.sign(t, claims)
+	if _, err := provider.VerifierContext(ctx, &gooidc.Config{ClientID: s.config.ClientID}).Verify(ctx, raw); err != nil {
+		t.Fatalf("expected discovery to allow fixture: %v", err)
+	}
+	for _, cached := range []bool{false, true} {
+		if _, err := s.verify(ctx, provider, raw, cached); err == nil {
+			t.Fatalf("accepted RSA ID token (cached=%t)", cached)
+		}
 	}
 }
 
