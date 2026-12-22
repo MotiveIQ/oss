@@ -7,17 +7,20 @@ import "platform/iam/api/v1/authentication.proto";
 
 option go_package = "go.motiveiq.dev/platform/iam/api/v1;iamv1";
 
-// STS exchanges verified external OIDC identities for short-lived
-// assumed-role sessions (DESIGN.md "STS"). Session tokens are carried in
-// request metadata together with a per-request proof.
+// STS exchanges external OIDC identities for short-lived role sessions.
+// Authenticated calls carry a session token and per-request proof in metadata.
+// A role can issue an external identity token when its permissions allow.
 service STS {
   rpc AssumeRoleWithWebIdentity(AssumeRoleWithWebIdentityRequest)
       returns (AssumeRoleWithWebIdentityResponse);
+  // GetWebIdentityToken issues a short-lived bearer token for one external
+  // audience. The proof-bound session determines the subject.
+  rpc GetWebIdentityToken(GetWebIdentityTokenRequest)
+      returns (GetWebIdentityTokenResponse);
   // GetCallerIdentity reads the proof-bound session from request metadata and
   // answers from the validated token alone; no database read.
   rpc GetCallerIdentity(GetCallerIdentityRequest)
       returns (GetCallerIdentityResponse);
-
 }
 
 message AssumeRoleWithWebIdentityRequest {
@@ -47,6 +50,18 @@ message AssumeRoleWithWebIdentityResponse {
   SessionTokenType session_token_type = 6;
   string proof_key_thumbprint = 7;
   string account_id = 8; // Owner of the assumed role.
+}
+
+message GetWebIdentityTokenRequest {
+  // Required. One external relying party, for example sts.amazonaws.com.
+  string audience = 1;
+  // Required. 1-300 seconds, further limited by policy and session expiry.
+  int32 duration_seconds = 2;
+}
+
+message GetWebIdentityTokenResponse {
+  string web_identity_token = 1 [debug_redact = true];
+  google.protobuf.Timestamp expiration = 2;
 }
 
 message GetCallerIdentityRequest {}

@@ -42,7 +42,7 @@ func checkPublicDescriptor(fd protoreflect.FileDescriptor) error {
 		if name == "motiveiq.iam.v1.STS" {
 			for j := 0; j < service.Methods().Len(); j++ {
 				method := service.Methods().Get(j).Name()
-				if method != "AssumeRoleWithWebIdentity" && method != "GetCallerIdentity" {
+				if method != "AssumeRoleWithWebIdentity" && method != "GetCallerIdentity" && method != "GetWebIdentityToken" {
 					return fmt.Errorf("unreviewed public STS method: %s", method)
 				}
 			}

@@ -68,6 +68,11 @@ func NewSTSFromConfig(cfg GRPCClientConfig, optFns ...func(*ClientOptions)) *STS
 	return &STS{client: NewSTSClient(conn)}
 }
 
+// GetWebIdentityToken issues an external identity token for the current role.
+func (c *STS) GetWebIdentityToken(ctx context.Context, in *GetWebIdentityTokenRequest, opts ...grpc.CallOption) (*GetWebIdentityTokenResponse, error) {
+	return c.client.GetWebIdentityToken(ctx, in, opts...)
+}
+
 // GetCallerIdentity returns the identity of the proof-authenticated session.
 func (c *STS) GetCallerIdentity(ctx context.Context, in *GetCallerIdentityRequest, opts ...grpc.CallOption) (*GetCallerIdentityResponse, error) {
 	return c.client.GetCallerIdentity(ctx, in, opts...)

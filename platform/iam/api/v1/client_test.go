@@ -33,6 +33,8 @@ func (c *recordingConn) Invoke(_ context.Context, method string, args, reply any
 	switch response := reply.(type) {
 	case *ListRolesResponse:
 		response.Roles = []*Role{{Name: "human"}}
+	case *GetWebIdentityTokenResponse:
+		response.WebIdentityToken = "example"
 	case *GetCallerIdentityResponse:
 		response.SessionId = "session_1"
 	default:
@@ -84,6 +86,19 @@ func TestNewSTSFromConfigUsesDistinctServiceProfileAndGeneratedClient(t *testing
 	}
 	if conn.method != STS_GetCallerIdentity_FullMethodName || conn.request != request || conn.options != 2 {
 		t.Fatalf("Invoke = method %q request %p options %d", conn.method, conn.request, conn.options)
+	}
+}
+
+func TestGetWebIdentityTokenUsesAuthenticatedSTSClient(t *testing.T) {
+	conn := &recordingConn{}
+	cfg := &recordingConfig{conn: conn}
+	req := &GetWebIdentityTokenRequest{Audience: "sts.amazonaws.com", DurationSeconds: 120}
+	resp, err := NewSTSFromConfig(cfg).GetWebIdentityToken(context.Background(), req, grpc.WaitForReady(true))
+	if err != nil || resp.GetWebIdentityToken() != "example" {
+		t.Fatalf("GetWebIdentityToken failed: %v", err)
+	}
+	if cfg.origin != STSServiceOrigin || conn.method != STS_GetWebIdentityToken_FullMethodName || conn.request != req || conn.options != 2 {
+		t.Fatalf("origin %q method %q request %p options %d", cfg.origin, conn.method, conn.request, conn.options)
 	}
 }
 

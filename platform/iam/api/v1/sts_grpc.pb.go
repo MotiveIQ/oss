@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	STS_AssumeRoleWithWebIdentity_FullMethodName = "/motiveiq.iam.v1.STS/AssumeRoleWithWebIdentity"
+	STS_GetWebIdentityToken_FullMethodName       = "/motiveiq.iam.v1.STS/GetWebIdentityToken"
 	STS_GetCallerIdentity_FullMethodName         = "/motiveiq.iam.v1.STS/GetCallerIdentity"
 )
 
@@ -28,6 +29,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type STSClient interface {
 	AssumeRoleWithWebIdentity(ctx context.Context, in *AssumeRoleWithWebIdentityRequest, opts ...grpc.CallOption) (*AssumeRoleWithWebIdentityResponse, error)
+	GetWebIdentityToken(ctx context.Context, in *GetWebIdentityTokenRequest, opts ...grpc.CallOption) (*GetWebIdentityTokenResponse, error)
 	GetCallerIdentity(ctx context.Context, in *GetCallerIdentityRequest, opts ...grpc.CallOption) (*GetCallerIdentityResponse, error)
 }
 
@@ -49,6 +51,16 @@ func (c *sTSClient) AssumeRoleWithWebIdentity(ctx context.Context, in *AssumeRol
 	return out, nil
 }
 
+func (c *sTSClient) GetWebIdentityToken(ctx context.Context, in *GetWebIdentityTokenRequest, opts ...grpc.CallOption) (*GetWebIdentityTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetWebIdentityTokenResponse)
+	err := c.cc.Invoke(ctx, STS_GetWebIdentityToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sTSClient) GetCallerIdentity(ctx context.Context, in *GetCallerIdentityRequest, opts ...grpc.CallOption) (*GetCallerIdentityResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCallerIdentityResponse)
@@ -64,6 +76,7 @@ func (c *sTSClient) GetCallerIdentity(ctx context.Context, in *GetCallerIdentity
 // for forward compatibility.
 type STSServer interface {
 	AssumeRoleWithWebIdentity(context.Context, *AssumeRoleWithWebIdentityRequest) (*AssumeRoleWithWebIdentityResponse, error)
+	GetWebIdentityToken(context.Context, *GetWebIdentityTokenRequest) (*GetWebIdentityTokenResponse, error)
 	GetCallerIdentity(context.Context, *GetCallerIdentityRequest) (*GetCallerIdentityResponse, error)
 }
 
@@ -76,6 +89,9 @@ type UnimplementedSTSServer struct{}
 
 func (UnimplementedSTSServer) AssumeRoleWithWebIdentity(context.Context, *AssumeRoleWithWebIdentityRequest) (*AssumeRoleWithWebIdentityResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AssumeRoleWithWebIdentity not implemented")
+}
+func (UnimplementedSTSServer) GetWebIdentityToken(context.Context, *GetWebIdentityTokenRequest) (*GetWebIdentityTokenResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetWebIdentityToken not implemented")
 }
 func (UnimplementedSTSServer) GetCallerIdentity(context.Context, *GetCallerIdentityRequest) (*GetCallerIdentityResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCallerIdentity not implemented")
@@ -118,6 +134,24 @@ func _STS_AssumeRoleWithWebIdentity_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _STS_GetWebIdentityToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetWebIdentityTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(STSServer).GetWebIdentityToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: STS_GetWebIdentityToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(STSServer).GetWebIdentityToken(ctx, req.(*GetWebIdentityTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _STS_GetCallerIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetCallerIdentityRequest)
 	if err := dec(in); err != nil {
@@ -146,6 +180,10 @@ var STS_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AssumeRoleWithWebIdentity",
 			Handler:    _STS_AssumeRoleWithWebIdentity_Handler,
+		},
+		{
+			MethodName: "GetWebIdentityToken",
+			Handler:    _STS_GetWebIdentityToken_Handler,
 		},
 		{
 			MethodName: "GetCallerIdentity",

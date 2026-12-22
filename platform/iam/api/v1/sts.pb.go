@@ -206,6 +206,110 @@ func (x *AssumeRoleWithWebIdentityResponse) GetAccountId() string {
 	return ""
 }
 
+type GetWebIdentityTokenRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Audience        string                 `protobuf:"bytes,1,opt,name=audience,proto3" json:"audience,omitempty"`
+	DurationSeconds int32                  `protobuf:"varint,2,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetWebIdentityTokenRequest) Reset() {
+	*x = GetWebIdentityTokenRequest{}
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWebIdentityTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWebIdentityTokenRequest) ProtoMessage() {}
+
+func (x *GetWebIdentityTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWebIdentityTokenRequest.ProtoReflect.Descriptor instead.
+func (*GetWebIdentityTokenRequest) Descriptor() ([]byte, []int) {
+	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetWebIdentityTokenRequest) GetAudience() string {
+	if x != nil {
+		return x.Audience
+	}
+	return ""
+}
+
+func (x *GetWebIdentityTokenRequest) GetDurationSeconds() int32 {
+	if x != nil {
+		return x.DurationSeconds
+	}
+	return 0
+}
+
+type GetWebIdentityTokenResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WebIdentityToken string                 `protobuf:"bytes,1,opt,name=web_identity_token,json=webIdentityToken,proto3" json:"web_identity_token,omitempty"`
+	Expiration       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expiration,proto3" json:"expiration,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetWebIdentityTokenResponse) Reset() {
+	*x = GetWebIdentityTokenResponse{}
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWebIdentityTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWebIdentityTokenResponse) ProtoMessage() {}
+
+func (x *GetWebIdentityTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWebIdentityTokenResponse.ProtoReflect.Descriptor instead.
+func (*GetWebIdentityTokenResponse) Descriptor() ([]byte, []int) {
+	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetWebIdentityTokenResponse) GetWebIdentityToken() string {
+	if x != nil {
+		return x.WebIdentityToken
+	}
+	return ""
+}
+
+func (x *GetWebIdentityTokenResponse) GetExpiration() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Expiration
+	}
+	return nil
+}
+
 type GetCallerIdentityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -214,7 +318,7 @@ type GetCallerIdentityRequest struct {
 
 func (x *GetCallerIdentityRequest) Reset() {
 	*x = GetCallerIdentityRequest{}
-	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[2]
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -226,7 +330,7 @@ func (x *GetCallerIdentityRequest) String() string {
 func (*GetCallerIdentityRequest) ProtoMessage() {}
 
 func (x *GetCallerIdentityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[2]
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -239,7 +343,7 @@ func (x *GetCallerIdentityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCallerIdentityRequest.ProtoReflect.Descriptor instead.
 func (*GetCallerIdentityRequest) Descriptor() ([]byte, []int) {
-	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{2}
+	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{4}
 }
 
 type GetCallerIdentityResponse struct {
@@ -256,7 +360,7 @@ type GetCallerIdentityResponse struct {
 
 func (x *GetCallerIdentityResponse) Reset() {
 	*x = GetCallerIdentityResponse{}
-	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[3]
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +372,7 @@ func (x *GetCallerIdentityResponse) String() string {
 func (*GetCallerIdentityResponse) ProtoMessage() {}
 
 func (x *GetCallerIdentityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[3]
+	mi := &file_platform_iam_api_v1_sts_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +385,7 @@ func (x *GetCallerIdentityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCallerIdentityResponse.ProtoReflect.Descriptor instead.
 func (*GetCallerIdentityResponse) Descriptor() ([]byte, []int) {
-	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{3}
+	return file_platform_iam_api_v1_sts_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetCallerIdentityResponse) GetSessionId() string {
@@ -350,7 +454,15 @@ const file_platform_iam_api_v1_sts_proto_rawDesc = "" +
 	"\x12session_token_type\x18\x06 \x01(\x0e2!.motiveiq.iam.v1.SessionTokenTypeR\x10sessionTokenType\x120\n" +
 	"\x14proof_key_thumbprint\x18\a \x01(\tR\x12proofKeyThumbprint\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\b \x01(\tR\taccountId\"\x1a\n" +
+	"account_id\x18\b \x01(\tR\taccountId\"c\n" +
+	"\x1aGetWebIdentityTokenRequest\x12\x1a\n" +
+	"\baudience\x18\x01 \x01(\tR\baudience\x12)\n" +
+	"\x10duration_seconds\x18\x02 \x01(\x05R\x0fdurationSeconds\"\x8c\x01\n" +
+	"\x1bGetWebIdentityTokenResponse\x121\n" +
+	"\x12web_identity_token\x18\x01 \x01(\tB\x03\x80\x01\x01R\x10webIdentityToken\x12:\n" +
+	"\n" +
+	"expiration\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expiration\"\x1a\n" +
 	"\x18GetCallerIdentityRequest\"\xf5\x01\n" +
 	"\x19GetCallerIdentityResponse\x12\x1d\n" +
 	"\n" +
@@ -362,9 +474,10 @@ const file_platform_iam_api_v1_sts_proto_rawDesc = "" +
 	"\vexpire_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"expireTime\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x06 \x01(\tR\taccountId2\xf6\x01\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId2\xe8\x02\n" +
 	"\x03STS\x12\x82\x01\n" +
-	"\x19AssumeRoleWithWebIdentity\x121.motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest\x1a2.motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse\x12j\n" +
+	"\x19AssumeRoleWithWebIdentity\x121.motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest\x1a2.motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse\x12p\n" +
+	"\x13GetWebIdentityToken\x12+.motiveiq.iam.v1.GetWebIdentityTokenRequest\x1a,.motiveiq.iam.v1.GetWebIdentityTokenResponse\x12j\n" +
 	"\x11GetCallerIdentity\x12).motiveiq.iam.v1.GetCallerIdentityRequest\x1a*.motiveiq.iam.v1.GetCallerIdentityResponseB+Z)go.motiveiq.dev/platform/iam/api/v1;iamv1b\x06proto3"
 
 var (
@@ -379,29 +492,34 @@ func file_platform_iam_api_v1_sts_proto_rawDescGZIP() []byte {
 	return file_platform_iam_api_v1_sts_proto_rawDescData
 }
 
-var file_platform_iam_api_v1_sts_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_platform_iam_api_v1_sts_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_platform_iam_api_v1_sts_proto_goTypes = []any{
 	(*AssumeRoleWithWebIdentityRequest)(nil),  // 0: motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest
 	(*AssumeRoleWithWebIdentityResponse)(nil), // 1: motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse
-	(*GetCallerIdentityRequest)(nil),          // 2: motiveiq.iam.v1.GetCallerIdentityRequest
-	(*GetCallerIdentityResponse)(nil),         // 3: motiveiq.iam.v1.GetCallerIdentityResponse
-	(SessionTokenType)(0),                     // 4: motiveiq.iam.v1.SessionTokenType
-	(*timestamppb.Timestamp)(nil),             // 5: google.protobuf.Timestamp
+	(*GetWebIdentityTokenRequest)(nil),        // 2: motiveiq.iam.v1.GetWebIdentityTokenRequest
+	(*GetWebIdentityTokenResponse)(nil),       // 3: motiveiq.iam.v1.GetWebIdentityTokenResponse
+	(*GetCallerIdentityRequest)(nil),          // 4: motiveiq.iam.v1.GetCallerIdentityRequest
+	(*GetCallerIdentityResponse)(nil),         // 5: motiveiq.iam.v1.GetCallerIdentityResponse
+	(SessionTokenType)(0),                     // 6: motiveiq.iam.v1.SessionTokenType
+	(*timestamppb.Timestamp)(nil),             // 7: google.protobuf.Timestamp
 }
 var file_platform_iam_api_v1_sts_proto_depIdxs = []int32{
-	4, // 0: motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest.requested_token_type:type_name -> motiveiq.iam.v1.SessionTokenType
-	5, // 1: motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse.expire_time:type_name -> google.protobuf.Timestamp
-	4, // 2: motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse.session_token_type:type_name -> motiveiq.iam.v1.SessionTokenType
-	5, // 3: motiveiq.iam.v1.GetCallerIdentityResponse.expire_time:type_name -> google.protobuf.Timestamp
-	0, // 4: motiveiq.iam.v1.STS.AssumeRoleWithWebIdentity:input_type -> motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest
-	2, // 5: motiveiq.iam.v1.STS.GetCallerIdentity:input_type -> motiveiq.iam.v1.GetCallerIdentityRequest
-	1, // 6: motiveiq.iam.v1.STS.AssumeRoleWithWebIdentity:output_type -> motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse
-	3, // 7: motiveiq.iam.v1.STS.GetCallerIdentity:output_type -> motiveiq.iam.v1.GetCallerIdentityResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	6, // 0: motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest.requested_token_type:type_name -> motiveiq.iam.v1.SessionTokenType
+	7, // 1: motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse.expire_time:type_name -> google.protobuf.Timestamp
+	6, // 2: motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse.session_token_type:type_name -> motiveiq.iam.v1.SessionTokenType
+	7, // 3: motiveiq.iam.v1.GetWebIdentityTokenResponse.expiration:type_name -> google.protobuf.Timestamp
+	7, // 4: motiveiq.iam.v1.GetCallerIdentityResponse.expire_time:type_name -> google.protobuf.Timestamp
+	0, // 5: motiveiq.iam.v1.STS.AssumeRoleWithWebIdentity:input_type -> motiveiq.iam.v1.AssumeRoleWithWebIdentityRequest
+	2, // 6: motiveiq.iam.v1.STS.GetWebIdentityToken:input_type -> motiveiq.iam.v1.GetWebIdentityTokenRequest
+	4, // 7: motiveiq.iam.v1.STS.GetCallerIdentity:input_type -> motiveiq.iam.v1.GetCallerIdentityRequest
+	1, // 8: motiveiq.iam.v1.STS.AssumeRoleWithWebIdentity:output_type -> motiveiq.iam.v1.AssumeRoleWithWebIdentityResponse
+	3, // 9: motiveiq.iam.v1.STS.GetWebIdentityToken:output_type -> motiveiq.iam.v1.GetWebIdentityTokenResponse
+	5, // 10: motiveiq.iam.v1.STS.GetCallerIdentity:output_type -> motiveiq.iam.v1.GetCallerIdentityResponse
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_platform_iam_api_v1_sts_proto_init() }
@@ -416,7 +534,7 @@ func file_platform_iam_api_v1_sts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_iam_api_v1_sts_proto_rawDesc), len(file_platform_iam_api_v1_sts_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
